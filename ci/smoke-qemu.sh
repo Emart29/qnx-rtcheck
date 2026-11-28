@@ -7,6 +7,7 @@ OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
 
 echo "== build workload"
 qcc -Vgcc_ntox86_64 -O2 -Wall -o "$OUT/periodic" workloads/periodic.c
+qcc -Vgcc_ntox86_64 -O2 -Wall -o "$OUT/inversion" workloads/inversion.c
 file "$OUT/periodic"
 
 echo "== create VM image"
@@ -54,12 +55,20 @@ TP="$QNX_TARGET/x86_64/usr/bin/traceprinter"
 TPLIB="$(find "$QNX_TARGET/x86_64" -name 'libtraceparser.so*' | head -2)"
 echo "traceprinter: $TP"; echo "libs: $TPLIB"
 $SSH 'mkdir -p /tmp/rt/lib'
-timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" "$TP" root@"$ip":/tmp/rt/
+timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" "$OUT/inversion" "$TP" root@"$ip":/tmp/rt/
 for l in $TPLIB; do timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$l" root@"$ip":/tmp/rt/lib/; done
-$SSH 'cd /tmp/rt && (tracelogger -n 0 -s 3 -f /tmp/run.kev > /tmp/tl.log 2>&1 &) ; sleep 0.5; ./periodic 1000 2000 50 > /tmp/periodic.txt; sleep 3; LD_LIBRARY_PATH=/tmp/rt/lib ./traceprinter -f /tmp/run.kev > /tmp/run.txt 2>&1; ls -l /tmp/run.kev /tmp/run.txt; cat /tmp/tl.log'
-timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes root@"$ip":/tmp/periodic.txt root@"$ip":/tmp/run.txt "$OUT/" || true
-tail -1 "$OUT/periodic.txt"
-echo "trace lines: $(wc -l < "$OUT/run.txt")"; head -40 "$OUT/run.txt"
+# run_traced <name> <command>: record a wide-mode kernel trace while the
+# command runs, decode it on the target, copy both outputs back.
+run_traced() {
+  local name="$1"; shift
+  $SSH "cd /tmp/rt && (tracelogger -w -n 0 -s 4 -f /tmp/$name.kev > /tmp/$name.tl 2>&1 &) ; sleep 0.5; $* > /tmp/$name.out 2>&1; sleep 4; LD_LIBRARY_PATH=/tmp/rt/lib ./traceprinter -f /tmp/$name.kev > /tmp/$name.trace 2>&1; ls -l /tmp/$name.kev /tmp/$name.trace"
+  timeout 120 scp -o StrictHostKeyChecking=no -o BatchMode=yes root@"$ip":/tmp/$name.out root@"$ip":/tmp/$name.trace "$OUT/" || true
+  echo "-- $name: $(tail -1 "$OUT/$name.out")  trace lines: $(wc -l < "$OUT/$name.trace")"
+}
+run_traced periodic ./periodic 1000 2000 50
+run_traced inversion-sem ./inversion sem 20
+run_traced inversion-mutex ./inversion mutex 20
+grep -m5 -E "THREADY|THRUNNING" "$OUT/periodic.trace" || true
 
 timeout 60 mkqnximage --noprompt --stop >/dev/null 2>&1 || true
 cd "$GITHUB_WORKSPACE"

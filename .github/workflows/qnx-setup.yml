@@ -37,6 +37,6 @@ jobs:
         with:
           name: qnx-results
           path: |
-            out/periodic.txt
-            out/run.txt
+            out/*.out
+            out/*.trace
           if-no-files-found: ignore
