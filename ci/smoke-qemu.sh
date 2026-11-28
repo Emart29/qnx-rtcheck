@@ -69,8 +69,8 @@ run_traced() {
   echo "-- $name: $(tail -1 "$OUT/$name.out")  trace lines: $(wc -l < "$OUT/$name.trace")"
 }
 run_traced periodic ./periodic 1000 2000 50
-run_traced inversion-sem ./inversion sem 20
-run_traced inversion-mutex ./inversion mutex 20
+run_traced inversion-sem ./inversion sem 200
+run_traced inversion-mutex ./inversion mutex 200
 grep -m5 -E "THREADY|THRUNNING" "$OUT/periodic.trace" || true
 
 timeout 60 mkqnximage --noprompt --stop >/dev/null 2>&1 || true

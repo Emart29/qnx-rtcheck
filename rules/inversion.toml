@@ -1,0 +1,8 @@
+# Timing rules for the priority-inversion demo (workloads/inversion.c).
+# rt_high needs the shared lock every 5 ms and must get it within 3 ms.
+
+[[thread]]
+match = "inversion/rt_high$"
+max_ready_us = 200        # READY -> RUNNING once the lock is free
+max_blocked_us = 3000     # one wait for the lock
+max_inversion_us = 500    # lower-priority work allowed to run while rt_high waits

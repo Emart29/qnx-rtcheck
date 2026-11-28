@@ -2,9 +2,9 @@
 /*
  * inversion: the classic priority-inversion scenario, with and without a fix.
  *
- *   low  (prio 10): takes the shared lock every ~10 ms and holds it ~1 ms
- *   med  (prio 20): wakes every 25 ms and burns CPU for ~30 ms
- *   high (prio 30): needs the lock every 5 ms, with a 2 ms deadline
+ *   low  (prio 10): holds the shared lock ~2 ms out of every ~4 ms
+ *   med  (prio 20): wakes every ~20 ms and burns CPU for ~15 ms
+ *   high (prio 30): needs the lock every 5 ms, with a 3 ms deadline
  *
  * mode "sem":   the lock is a POSIX semaphore (no priority inheritance), so
  *               med preempts low while high waits -> unbounded inversion.
@@ -14,7 +14,7 @@
  * All threads are pinned to CPU 0 so they compete for one core.
  * Prints "high <iteration> wait_ns=<n>" lines and a summary line.
  *
- * usage: inversion sem|mutex [iterations=20]
+ * usage: inversion sem|mutex [iterations=200]
  */
 #include <pthread.h>
 #include <sched.h>
@@ -33,7 +33,7 @@ static int use_sem;
 static sem_t sem;
 static pthread_mutex_t mtx;
 static volatile int stop;
-static int iterations = 20;
+static int iterations = 200;
 
 static int64_t now_ns(void) {
     struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
@@ -54,12 +54,12 @@ static void setup_thread(const char *name, int prio) {
 
 static void *low(void *a) {
     (void)a; setup_thread("rt_low", 10);
-    while (!stop) { lock(); spin_ns(1000000); unlock(); usleep(9000); }
+    while (!stop) { lock(); spin_ns(2000000); unlock(); usleep(2000); }
     return NULL;
 }
 static void *med(void *a) {
     (void)a; setup_thread("rt_med", 20);
-    while (!stop) { usleep(25000); spin_ns(30000000); }
+    while (!stop) { usleep(5000); spin_ns(15000000); }
     return NULL;
 }
 static void *high(void *a) {
@@ -71,7 +71,7 @@ static void *high(void *a) {
         lock(); spin_ns(200000); unlock();
         int64_t w = now_ns() - t0;
         if (w > worst) worst = w;
-        if (w > 2000000) missed++;
+        if (w > 3000000) missed++;
         printf("high %d wait_ns=%lld\n", i, (long long)w);
     }
     printf("summary mode=%s iterations=%d worst_ns=%lld deadline_misses=%lld\n",
