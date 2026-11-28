@@ -15,7 +15,8 @@ VM=/tmp/qnxvm; rm -rf "$VM"; mkdir -p "$VM"; cd "$VM"
 mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --noprompt --cpu=2 --ram=1G --build 2>&1 | tail -15
 
 echo "== boot"
-mkqnximage --noprompt --run=-h 2>&1 | tail -15
+mkqnximage --noprompt --run=-h 2>&1 | tail -25
+cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
 for i in $(seq 1 40); do
   ip="$(mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1)"
