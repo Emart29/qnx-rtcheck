@@ -14,13 +14,15 @@ echo "== create VM image"
 VM=/tmp/qnxvm; rm -rf "$VM"; mkdir -p "$VM"; cd "$VM"
 mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --noprompt --cpu=2 --ram=1G --build 2>&1 | tail -15
 
-echo "== configure QEMU bridge networking (QNX check-net, needs root)"
-CHECKNET="$QNX_HOST/../../common/mkqnximage/qemu/check-net"
-echo "-- check-net interface (lines mentioning its arguments and network setup)"
-grep -nE '\$1|\$2|\$3|net.?type|brctl|bridge|br[0-9]|dnsmasq|192\.168|10\.0|tap|nat|setuid|chmod' "$CHECKNET" | head -60
-grep -rnE 'check-net' "$QNX_HOST/../../common/mkqnximage/qemu/" | grep -v '^.*check-net:' | head -10
-yes | sudo -E env "PATH=$PATH" "$CHECKNET" /usr/lib/qemu/qemu-bridge-helper /etc/qemu/bridge.conf bridge 2>&1 | tail -20 || true
-ls -l /usr/lib/qemu/qemu-bridge-helper; cat /etc/qemu/bridge.conf 2>/dev/null; ip -br addr | grep -i br || true
+echo "== configure QEMU NAT networking (br0 + dnsmasq, as QNX check-net expects)"
+sudo chmod u+s /usr/lib/qemu/qemu-bridge-helper
+sudo mkdir -p /etc/qemu && echo "allow br0" | sudo tee /etc/qemu/bridge.conf >/dev/null
+sudo brctl addbr br0 2>/dev/null || true
+sudo ip addr add 192.168.122.1/24 dev br0 2>/dev/null || true
+sudo ip link set br0 up
+sudo dnsmasq --interface=br0 --bind-interfaces --dhcp-range=192.168.122.10,192.168.122.60,12h \
+  --dhcp-leasefile=/tmp/br0.leases --pid-file=/tmp/br0-dnsmasq.pid
+sudo sysctl -qw net.ipv4.ip_forward=1
 
 echo "== boot"
 mkqnximage --noprompt --run=-h 2>&1 | tail -25
@@ -28,6 +30,7 @@ cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
 for i in $(seq 1 40); do
   ip="$(mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1)"
+  [ -n "$ip" ] || ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1)"
   [ -n "$ip" ] && ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
   ip=""; sleep 5
 done
