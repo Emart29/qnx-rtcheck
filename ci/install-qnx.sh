@@ -64,3 +64,26 @@ if [ "${QNX_PROBE:-0}" = 1 ]; then
   clt -listLicenseKeys | tail -15 || true
   exit 0
 fi
+
+# The free licence is activated on this throwaway runner only for the
+# duration of the job and released again on exit, so runs don't use up
+# activations.
+deactivate() { echo "== release licence activation"; clt @"$opts" -deactivateAll | tail -3 || true; }
+trap 'deactivate; rm -rf "$secret_dir"' EXIT
+
+echo "== licence"
+clt @"$opts" -syncLicenseKeys | tail -3
+clt @"$opts" -activateAll | tail -5
+
+echo "== mirror qnx800 metadata"
+clt @"$opts" -mirrorBaseline qnx800 | tail -5
+
+echo "== install $BASELINE into $DEST"
+clt @"$opts" -cleanInstall -destination "$DEST" -installBaseline "$BASELINE" | tail -25
+
+echo "== verify"
+ls "$DEST" | head -20
+# shellcheck disable=SC1091
+source "$DEST/qnxsdp-env.sh" > /dev/null
+qcc -V 2>&1 | head -5 || true
+command -v mkqnximage || echo "mkqnximage not on PATH"
