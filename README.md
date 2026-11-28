@@ -19,6 +19,40 @@ rtcheck reads only the kernel trace, yet finds the same 40 misses the program me
 2. `ci/smoke-qemu.sh` builds the workloads with `qcc`, boots a QNX 8.0 x86_64 image (`mkqnximage`, QEMU with KVM), and runs each workload under `tracelogger -w` (wide mode records thread priorities). `traceprinter` decodes the trace on the target.
 3. `rtcheck` (Python, no dependencies) parses the trace, rebuilds each thread's state timeline and which thread held each CPU, and checks the rules in `rules/*.toml`. It writes a Markdown table to the GitHub job summary and JUnit XML for test reporting, and exits non-zero on a violation.
 
+## Build and run
+
+- **QNX version:** QNX SDP 8.0 (QNX Everywhere, free non-commercial licence), baseline `com.qnx.qnx800`.
+- **Target:** QNX 8.0 x86_64 image built with `mkqnximage --type=qemu --arch=x86_64`, run in QEMU 8.2 with KVM (2 CPUs, 1 GB).
+- **Toolchain:** `qcc -Vgcc_ntox86_64` (GCC 12.2.0 from SDP 8.0); `rtcheck` needs only Python 3.11+.
+
+### In GitHub Actions (what the demo uses)
+
+1. Fork or copy this repository.
+2. Add two repository secrets: `MYQNX_USER` and `MYQNX_PASSWORD` (your myQNX account with the free QNX Everywhere licence).
+3. Push, or run the **QNX SDP setup check** workflow by hand. It installs SDP 8.0, builds `workloads/*.c`, boots QNX in QEMU, records a `tracelogger -w` trace of each workload, and runs `rtcheck`. Results: the job summary, and the `qnx-results` artifact (`*.trace`, `*.out`, JUnit `*.xml`).
+
+### On your own Linux machine with SDP 8.0 installed
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+qcc -Vgcc_ntox86_64 -O2 -o inversion workloads/inversion.c
+mkdir vm && cd vm && mkqnximage --type=qemu --arch=x86_64 --ssh-ident=$HOME/.ssh/id_ed25519.pub --build --run=-h
+# copy inversion, $QNX_TARGET/x86_64/usr/bin/traceprinter and libtraceparser.so* to the VM, then on the VM:
+#   tracelogger -w -n 0 -s 4 -f /tmp/sem.kev & ./inversion sem 200
+#   LD_LIBRARY_PATH=. ./traceprinter -f /tmp/sem.kev > /tmp/sem.trace
+# back on the host:
+python3 -m rtcheck sem.trace --rules rules/inversion.toml
+```
+
+`ci/smoke-qemu.sh` is the exact, tested sequence (bridge networking, ssh, trace decode).
+
+## Where QNX is used
+
+- `ci/install-qnx.sh`: headless install of QNX SDP 8.0 with `qnxsoftwarecenter_clt`, per-job licence activation and release.
+- `ci/smoke-qemu.sh`: `qcc` builds, `mkqnximage` image, QEMU boot, `tracelogger -w` and `traceprinter` on the target.
+- `workloads/inversion.c`: QNX `ThreadCtl(_NTO_TCTL_RUNMASK)` to pin threads, `SCHED_FIFO` priorities, POSIX semaphore vs `PTHREAD_PRIO_INHERIT` mutex.
+- `rtcheck/trace.py`: parser for QNX kernel-trace events (`THREADY`, `THRUNNING`, `THSEM`, `THMUTEX`, `PROCTHREAD_NAME`, wide-mode priorities).
+
 ## Rules
 
 ```toml
