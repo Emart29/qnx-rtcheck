@@ -23,4 +23,5 @@ jobs:
         env:
           MYQNX_USER: ${{ secrets.MYQNX_USER }}
           MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
+          QNX_PROBE: "1"
         run: ci/install-qnx.sh

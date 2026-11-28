@@ -22,6 +22,19 @@ opts="$secret_dir/creds.opts"
 umask 077
 printf -- '-myqnx.user=%s\n-myqnx.password=%s\n' "$MYQNX_USER" "$MYQNX_PASSWORD" > "$opts"
 
+# Everything the Software Center prints goes through scrub(): it hides the
+# account email (also in the a_b_com form QSC uses in cache paths) and
+# licence keys, because logs of a public repo are public.
+user_alt="$(printf '%s' "$MYQNX_USER" | tr '@.' '__')"
+scrub() {
+  sed -u -E \
+    -e "s/$(printf '%s' "$MYQNX_USER" | sed 's/[.[\*^$/]/\\&/g')/<user>/g" \
+    -e "s/$(printf '%s' "$user_alt" | sed 's/[.[\*^$/]/\\&/g')/<user>/g" \
+    -e 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/<licence-key>/g' \
+    -e '/[Pp]assword/d'
+}
+clt() { "$CLT" "$@" 2>&1 | tr '\b' '\n' | grep -v '^ *[0-9]*% *$' | scrub; return "${PIPESTATUS[0]}"; }
+
 echo "== myQNX web login"
 curl -sS -o /dev/null -c "$jar" -b "$jar" \
   --form-string "userlogin=$MYQNX_USER" --form-string "password=$MYQNX_PASSWORD" \
@@ -33,7 +46,7 @@ got="$(md5sum "$secret_dir/qnx-setup.run" | cut -d' ' -f1)"
 echo "md5 $got (expected $QSC_MD5), size $(stat -c %s "$secret_dir/qnx-setup.run")"
 if [ "$got" != "$QSC_MD5" ]; then
   echo "Installer checksum mismatch (login probably failed; got an HTML page)." >&2
-  head -c 300 "$secret_dir/qnx-setup.run" | tr -cd '[:print:]\n' | grep -iv pass >&2 || true
+  head -c 300 "$secret_dir/qnx-setup.run" | tr -cd '[:print:]\n' | scrub >&2 || true
   exit 1
 fi
 
@@ -42,22 +55,12 @@ mkdir -p "$HOME/.qnx"
 chmod +x "$secret_dir/qnx-setup.run"
 "$secret_dir/qnx-setup.run" force-override disable-auto-start agree-to-license-terms "$HOME/qnxinstall" > /dev/null
 CLT="$HOME/qnxinstall/qnxsoftwarecenter/qnxsoftwarecenter_clt"
-ls -la "$HOME/qnxinstall/qnxsoftwarecenter" | head -20
 
-echo "== sync licence keys"
-"$CLT" @"$opts" -syncLicenseKeys 2>&1 | grep -iv -e pass -e "$MYQNX_USER" | tail -20 || true
-"$CLT" -listLicenseKeys 2>&1 | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){3,}/<key>/g' | tail -10 || true
-
-echo "== mirror package metadata"
-"$CLT" @"$opts" -mirror 2>&1 | grep -iv -e pass -e "$MYQNX_USER" | tail -20
-
-echo "== install $BASELINE into $DEST"
-"$CLT" @"$opts" -cleanInstall -destination "$DEST" -installBaseline "$BASELINE" 2>&1 \
-  | grep -iv -e pass -e "$MYQNX_USER" | tail -40
-
-echo "== verify"
-ls "$DEST" | head -20
-# shellcheck disable=SC1091
-source "$DEST/qnxsdp-env.sh" > /dev/null
-qcc -V 2>&1 | head -5 || true
-command -v mkqnximage || true
+if [ "${QNX_PROBE:-0}" = 1 ]; then
+  echo "== CLI options about licences, baselines and mirroring"
+  clt -help | grep -iE 'licen|activ|baseline|mirror|deploy|seat' || true
+  echo "== licence keys on the account (masked)"
+  clt @"$opts" -syncLicenseKeys | tail -5 || true
+  clt -listLicenseKeys | tail -15 || true
+  exit 0
+fi
