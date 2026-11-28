@@ -53,15 +53,23 @@ def _pct(xs: list[float], p: float) -> float:
     return xs[min(len(xs) - 1, int(len(xs) * p))]
 
 
-def _running_by_cpu(tl: dict) -> dict:
-    """cpu -> list of (start, end, key, prio) while a thread was running there."""
+def _running_by_cpu(tr: Trace) -> dict:
+    """cpu -> list of (start, end, key, prio): who held each CPU, from THRUNNING
+    events on that CPU (a CPU runs one thread until its next THRUNNING)."""
     out: dict = {}
-    for key, ivs in tl.items():
-        for iv in ivs:
-            if iv.state == "running":
-                out.setdefault(iv.cpu, []).append((iv.start, iv.end, key, iv.prio))
-    for v in out.values():
-        v.sort()
+    cur: dict = {}
+    for e in tr.events:
+        if e.cls != "THREAD" or e.base != "THRUNNING" or "pid" not in e.args:
+            continue
+        key = (e.args["pid"], e.args.get("tid"))
+        prio = e.args.get("priority")
+        if e.cpu in cur:
+            s0, k0, p0 = cur[e.cpu]
+            out.setdefault(e.cpu, []).append((s0, e.t, k0, p0))
+        cur[e.cpu] = (e.t, key, prio if isinstance(prio, int) else None)
+    end = tr.events[-1].t if tr.events else 0
+    for c, (s0, k0, p0) in cur.items():
+        out.setdefault(c, []).append((s0, end, k0, p0))
     return out
 
 
@@ -71,7 +79,7 @@ def _is_idle(tr: Trace, key) -> bool:
 
 def check(tr: Trace, rules: list[Rule]) -> list[ThreadStats]:
     tl = timelines(tr)
-    run = _running_by_cpu(tl)
+    run = _running_by_cpu(tr)
     t0 = tr.events[0].t if tr.events else 0
     results = []
     for key, ivs in sorted(tl.items()):
@@ -107,8 +115,10 @@ def check(tr: Trace, rules: list[Rule]) -> list[ThreadStats]:
                         continue
                     lower = 0
                     culprits: dict = {}
-                    for spans in run.values():
-                        for s, e, k2, p2 in spans:
+                    # only the CPU the thread was waiting on: work on other CPUs
+                    # did not delay it
+                    for s, e, k2, p2 in run.get(iv.cpu, []):
+                        if True:
                             if e <= iv.start or s >= iv.end or k2 == key or _is_idle(tr, k2):
                                 continue
                             if p2 is not None and p2 < my:
