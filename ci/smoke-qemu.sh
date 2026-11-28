@@ -33,12 +33,14 @@ timeout 180 mkqnximage --noprompt --run=-h > /tmp/vm-run.log 2>&1 < /dev/null ||
 tail -25 /tmp/vm-run.log
 cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
+set +e  # polling: individual failures are expected until the VM is up
 for i in $(seq 1 40); do
-  ip="$(timeout 20 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1)"
-  [ -n "$ip" ] || ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1)"
+  ip="$(timeout 20 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1 || true)"
+  [ -n "$ip" ] || ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1 || true)"
   [ -n "$ip" ] && timeout 15 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
   ip=""; sleep 5
 done
+set -e
 echo "vm ip: ${ip:-none}"
 if [ -z "$ip" ]; then
   echo "VM did not come up; QEMU processes and logs:"; ps aux | grep -i qemu | grep -v grep | cut -c1-300
