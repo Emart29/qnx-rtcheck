@@ -112,3 +112,10 @@ ls "$DEST" | head -20
 source "$DEST/qnxsdp-env.sh" > /dev/null
 qcc -V 2>&1 | head -5 || true
 command -v mkqnximage || echo "mkqnximage not on PATH"
+
+# Optional follow-up (build, image, run) while the licence is still active.
+if [ -n "${QNX_AFTER:-}" ]; then
+  echo "== running $QNX_AFTER"
+  # shellcheck disable=SC1090
+  source "$QNX_AFTER"
+fi
