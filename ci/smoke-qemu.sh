@@ -25,13 +25,14 @@ sudo dnsmasq --interface=br0 --bind-interfaces --dhcp-range=192.168.122.10,192.1
 sudo sysctl -qw net.ipv4.ip_forward=1
 
 echo "== boot"
-mkqnximage --noprompt --run=-h 2>&1 | tail -25
+ps aux | grep -c [q]emu-system || true
+timeout 180 mkqnximage --noprompt --run=-h 2>&1 | tail -25
 cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
 for i in $(seq 1 40); do
-  ip="$(mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1)"
+  ip="$(timeout 20 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1)"
   [ -n "$ip" ] || ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1)"
-  [ -n "$ip" ] && ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
+  [ -n "$ip" ] && timeout 15 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
   ip=""; sleep 5
 done
 echo "vm ip: ${ip:-none}"
@@ -39,17 +40,17 @@ if [ -z "$ip" ]; then
   echo "VM did not come up; QEMU processes and logs:"; ps aux | grep -i qemu | grep -v grep | cut -c1-300
   ls -la "$VM" "$VM/output" 2>/dev/null; cd "$GITHUB_WORKSPACE"; return 1
 fi
-SSH="ssh -o StrictHostKeyChecking=no -o BatchMode=yes root@$ip"
+SSH="timeout 120 ssh -o StrictHostKeyChecking=no -o BatchMode=yes root@$ip"
 
 echo "== target info"
 $SSH 'uname -a; pidin info | head -5'
 
 echo "== run workload with kernel trace"
-scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" root@"$ip":/tmp/periodic
+timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" root@"$ip":/tmp/periodic
 $SSH 'cd /tmp && (tracelogger -n 0 -s 3 -f /tmp/run.kev > /tmp/tl.log 2>&1 &) ; sleep 0.5; ./periodic 1000 2000 50 > /tmp/periodic.txt; sleep 3; traceprinter -f /tmp/run.kev > /tmp/run.txt 2>&1; ls -l /tmp/run.kev /tmp/run.txt; cat /tmp/tl.log'
-scp -o StrictHostKeyChecking=no -o BatchMode=yes root@"$ip":/tmp/periodic.txt root@"$ip":/tmp/run.txt "$OUT/" || true
+timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes root@"$ip":/tmp/periodic.txt root@"$ip":/tmp/run.txt "$OUT/" || true
 tail -1 "$OUT/periodic.txt"
 echo "trace lines: $(wc -l < "$OUT/run.txt")"; head -40 "$OUT/run.txt"
 
-mkqnximage --noprompt --stop >/dev/null 2>&1 || true
+timeout 60 mkqnximage --noprompt --stop >/dev/null 2>&1 || true
 cd "$GITHUB_WORKSPACE"

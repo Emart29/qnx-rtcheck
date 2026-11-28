@@ -6,13 +6,17 @@ on:
     branches: [main]
     paths: [ci/**, .github/workflows/qnx-setup.yml]
 
+concurrency:
+  group: qnx-licence
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Host info
