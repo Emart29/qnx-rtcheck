@@ -41,7 +41,7 @@ curl -sS -o /dev/null -c "$jar" -b "$jar" \
   --form-string "UseCookie=1" https://www.qnx.com/account/login.html
 
 echo "== download QNX Software Center installer"
-curl -sS -L -b "$jar" -o "$secret_dir/qnx-setup.run" "$QSC_URL"
+curl -sS -L --retry 4 --retry-all-errors --retry-delay 10 -C - -b "$jar" -o "$secret_dir/qnx-setup.run" "$QSC_URL"
 got="$(md5sum "$secret_dir/qnx-setup.run" | cut -d' ' -f1)"
 echo "md5 $got (expected $QSC_MD5), size $(stat -c %s "$secret_dir/qnx-setup.run")"
 if [ "$got" != "$QSC_MD5" ]; then
