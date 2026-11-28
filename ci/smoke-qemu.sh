@@ -26,7 +26,10 @@ sudo sysctl -qw net.ipv4.ip_forward=1
 
 echo "== boot"
 ps aux | grep -c [q]emu-system || true
-timeout 180 mkqnximage --noprompt --run=-h 2>&1 | tail -25
+# QEMU runs in the background and inherits stdout, so never pipe this into
+# another command (the pipe would stay open for the life of the VM).
+timeout 180 mkqnximage --noprompt --run=-h > /tmp/vm-run.log 2>&1 < /dev/null || true
+tail -25 /tmp/vm-run.log
 cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
 for i in $(seq 1 40); do
