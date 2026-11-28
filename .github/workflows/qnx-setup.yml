@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [ci/**, .github/workflows/qnx-setup.yml]
+    paths: [ci/**, rtcheck/**, rules/**, workloads/**, .github/workflows/qnx-setup.yml]
 
 concurrency:
   group: qnx-licence
