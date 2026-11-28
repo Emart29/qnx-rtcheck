@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Installs QNX Software Center + QNX SDP 8.0 on a Linux CI runner.
+# Needs MYQNX_USER and MYQNX_PASSWORD in the environment (GitHub secrets).
+# Credentials are written only to a 0600 options file and a cookie jar in a
+# temp dir that is deleted on exit; nothing here echoes them.
+set -euo pipefail
+set +x
+
+: "${MYQNX_USER:?MYQNX_USER secret missing}"
+: "${MYQNX_PASSWORD:?MYQNX_PASSWORD secret missing}"
+
+QSC_URL="https://www.qnx.com/download/download/79441/qnx-setup-2.0.4-202501021438-linux.run"
+QSC_MD5="bca161a97ab3e14189cf8e7c8227fb7d"
+DEST="${QNX_DEST:-$HOME/qnx800}"
+BASELINE="${QNX_BASELINE:-com.qnx.qnx800}"
+
+secret_dir="$(mktemp -d)"
+chmod 700 "$secret_dir"
+trap 'rm -rf "$secret_dir"' EXIT
+jar="$secret_dir/cookies"
+opts="$secret_dir/creds.opts"
+umask 077
+printf -- '-myqnx.user=%s\n-myqnx.password=%s\n' "$MYQNX_USER" "$MYQNX_PASSWORD" > "$opts"
+
+echo "== myQNX web login"
+curl -sS -o /dev/null -c "$jar" -b "$jar" \
+  --form-string "userlogin=$MYQNX_USER" --form-string "password=$MYQNX_PASSWORD" \
+  --form-string "UseCookie=1" https://www.qnx.com/account/login.html
+
+echo "== download QNX Software Center installer"
+curl -sS -L -b "$jar" -o "$secret_dir/qnx-setup.run" "$QSC_URL"
+got="$(md5sum "$secret_dir/qnx-setup.run" | cut -d' ' -f1)"
+echo "md5 $got (expected $QSC_MD5), size $(stat -c %s "$secret_dir/qnx-setup.run")"
+if [ "$got" != "$QSC_MD5" ]; then
+  echo "Installer checksum mismatch (login probably failed; got an HTML page)." >&2
+  head -c 300 "$secret_dir/qnx-setup.run" | tr -cd '[:print:]\n' | grep -iv pass >&2 || true
+  exit 1
+fi
+
+echo "== install Software Center (headless)"
+mkdir -p "$HOME/.qnx"
+chmod +x "$secret_dir/qnx-setup.run"
+"$secret_dir/qnx-setup.run" force-override disable-auto-start agree-to-license-terms "$HOME/qnxinstall" > /dev/null
+CLT="$HOME/qnxinstall/qnxsoftwarecenter/qnxsoftwarecenter_clt"
+ls -la "$HOME/qnxinstall/qnxsoftwarecenter" | head -20
+
+echo "== sync licence keys"
+"$CLT" @"$opts" -syncLicenseKeys 2>&1 | grep -iv -e pass -e "$MYQNX_USER" | tail -20 || true
+"$CLT" -listLicenseKeys 2>&1 | sed -E 's/[A-Z0-9]{4}(-[A-Z0-9]{4}){3,}/<key>/g' | tail -10 || true
+
+echo "== mirror package metadata"
+"$CLT" @"$opts" -mirror 2>&1 | grep -iv -e pass -e "$MYQNX_USER" | tail -20
+
+echo "== install $BASELINE into $DEST"
+"$CLT" @"$opts" -cleanInstall -destination "$DEST" -installBaseline "$BASELINE" 2>&1 \
+  | grep -iv -e pass -e "$MYQNX_USER" | tail -40
+
+echo "== verify"
+ls "$DEST" | head -20
+# shellcheck disable=SC1091
+source "$DEST/qnxsdp-env.sh" > /dev/null
+qcc -V 2>&1 | head -5 || true
+command -v mkqnximage || true

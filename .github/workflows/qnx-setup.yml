@@ -1,0 +1,26 @@
+name: QNX SDP setup check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ci/install-qnx.sh, .github/workflows/qnx-setup.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host info
+        run: |
+          uname -a; nproc; free -h; df -h $HOME | tail -1
+          ls -l /dev/kvm || echo "no /dev/kvm"
+      - name: Install QNX SDP 8.0
+        env:
+          MYQNX_USER: ${{ secrets.MYQNX_USER }}
+          MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
+        run: ci/install-qnx.sh
