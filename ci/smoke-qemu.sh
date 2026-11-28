@@ -49,8 +49,14 @@ echo "== target info"
 $SSH 'uname -a; pidin info | head -5'
 
 echo "== run workload with kernel trace"
-timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" root@"$ip":/tmp/periodic
-$SSH 'cd /tmp && (tracelogger -n 0 -s 3 -f /tmp/run.kev > /tmp/tl.log 2>&1 &) ; sleep 0.5; ./periodic 1000 2000 50 > /tmp/periodic.txt; sleep 3; traceprinter -f /tmp/run.kev > /tmp/run.txt 2>&1; ls -l /tmp/run.kev /tmp/run.txt; cat /tmp/tl.log'
+# traceprinter and its parser library are not in the default image; copy them in.
+TP="$QNX_TARGET/x86_64/usr/bin/traceprinter"
+TPLIB="$(find "$QNX_TARGET/x86_64" -name 'libtraceparser.so*' | head -2)"
+echo "traceprinter: $TP"; echo "libs: $TPLIB"
+$SSH 'mkdir -p /tmp/rt/lib'
+timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$OUT/periodic" "$TP" root@"$ip":/tmp/rt/
+for l in $TPLIB; do timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes "$l" root@"$ip":/tmp/rt/lib/; done
+$SSH 'cd /tmp/rt && (tracelogger -n 0 -s 3 -f /tmp/run.kev > /tmp/tl.log 2>&1 &) ; sleep 0.5; ./periodic 1000 2000 50 > /tmp/periodic.txt; sleep 3; LD_LIBRARY_PATH=/tmp/rt/lib ./traceprinter -f /tmp/run.kev > /tmp/run.txt 2>&1; ls -l /tmp/run.kev /tmp/run.txt; cat /tmp/tl.log'
 timeout 60 scp -o StrictHostKeyChecking=no -o BatchMode=yes root@"$ip":/tmp/periodic.txt root@"$ip":/tmp/run.txt "$OUT/" || true
 tail -1 "$OUT/periodic.txt"
 echo "trace lines: $(wc -l < "$OUT/run.txt")"; head -40 "$OUT/run.txt"
