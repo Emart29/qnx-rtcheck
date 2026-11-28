@@ -95,8 +95,14 @@ if grep -q "License key is not activated" "$secret_dir/install.log"; then
   key="$(grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' "$secret_dir/install.log" | head -1)"
   echo "== activating the account licence for this job"
   clt @"$opts" -addLicenseKey "$key" | tail -5
-  echo "== install $BASELINE (retry)"
-  install_sdp || echo "installer exit code $?"
+  # QNX's download server (support7.qnx.com) sometimes times out on connect;
+  # the installer resumes from its cache, so retry a few times.
+  for attempt in 1 2 3 4; do
+    echo "== install $BASELINE (attempt $attempt)"
+    if install_sdp; then break; fi
+    grep -q "Connect timed out\|Read timed out\|Unable to read repository" "$secret_dir/install.log" || break
+    sleep $((attempt * 20))
+  done
 fi
 [ -f "$DEST/qnxsdp-env.sh" ] || { echo "SDP install failed" >&2; exit 1; }
 
