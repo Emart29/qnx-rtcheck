@@ -25,5 +25,14 @@ jobs:
         env:
           MYQNX_USER: ${{ secrets.MYQNX_USER }}
           MYQNX_PASSWORD: ${{ secrets.MYQNX_PASSWORD }}
-          QNX_AFTER: ci/probe-target.sh
+          QNX_AFTER: ci/smoke-qemu.sh
         run: ci/install-qnx.sh
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qnx-results
+          path: |
+            out/periodic.txt
+            out/run.txt
+          if-no-files-found: ignore

@@ -3,7 +3,7 @@
 # Needs MYQNX_USER and MYQNX_PASSWORD in the environment (GitHub secrets).
 # Credentials are written only to a 0600 options file and a cookie jar in a
 # temp dir that is deleted on exit; nothing here echoes them.
-set -euo pipefail
+set -eo pipefail
 set +x
 
 : "${MYQNX_USER:?MYQNX_USER secret missing}"
