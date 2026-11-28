@@ -34,16 +34,17 @@ tail -25 /tmp/vm-run.log
 cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
 ip=""
 set +e  # polling: individual failures are expected until the VM is up
-for i in $(seq 1 40); do
-  ip="$(timeout 20 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1 || true)"
-  [ -n "$ip" ] || ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1 || true)"
+for i in $(seq 1 36); do
+  ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1 || true)"
+  [ -n "$ip" ] || ip="$(timeout 10 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1 || true)"
   [ -n "$ip" ] && timeout 15 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
   ip=""; sleep 5
 done
 set -e
 echo "vm ip: ${ip:-none}"
 if [ -z "$ip" ]; then
-  echo "VM did not come up; QEMU processes and logs:"; ps aux | grep -i qemu | grep -v grep | cut -c1-300
+  echo "VM did not come up; QEMU console, DHCP leases and processes:"
+  tail -40 "$VM/output/qemu.out" 2>/dev/null || true; cat /tmp/br0.leases 2>/dev/null || true; ps aux | grep -i qemu | grep -v grep | cut -c1-300
   ls -la "$VM" "$VM/output" 2>/dev/null; cd "$GITHUB_WORKSPACE"; return 1
 fi
 SSH="timeout 120 ssh -o StrictHostKeyChecking=no -o BatchMode=yes root@$ip"
