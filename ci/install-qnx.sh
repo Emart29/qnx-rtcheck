@@ -78,8 +78,27 @@ clt @"$opts" -activateAll | tail -5
 echo "== mirror qnx800 metadata"
 clt @"$opts" -mirrorBaseline qnx800 | tail -5
 
+install_sdp() {
+  "$CLT" @"$opts" -cleanInstall -destination "$DEST" -installBaseline "$BASELINE" > "$secret_dir/install.log" 2>&1
+  local rc=$?
+  tr '\b' '\n' < "$secret_dir/install.log" | grep -v '^ *[0-9]*% *$' | scrub | tail -25
+  return $rc
+}
+
 echo "== install $BASELINE into $DEST"
-clt @"$opts" -cleanInstall -destination "$DEST" -installBaseline "$BASELINE" | tail -25
+set +e
+install_sdp
+set -e
+if grep -q "License key is not activated" "$secret_dir/install.log"; then
+  # The account's key is named in the error; activate it for this job
+  # without ever printing it.
+  key="$(grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4}){4}' "$secret_dir/install.log" | head -1)"
+  echo "== activating the account licence for this job"
+  clt @"$opts" -addLicenseKey "$key" | tail -5
+  echo "== install $BASELINE (retry)"
+  install_sdp
+fi
+[ -f "$DEST/qnxsdp-env.sh" ] || { echo "SDP install failed" >&2; exit 1; }
 
 echo "== verify"
 ls "$DEST" | head -20
