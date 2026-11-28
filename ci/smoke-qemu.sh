@@ -16,7 +16,10 @@ mkqnximage --type=qemu --arch=x86_64 --ssh-ident="$HOME/.ssh/id_ed25519.pub" --n
 
 echo "== configure QEMU bridge networking (QNX check-net, needs root)"
 CHECKNET="$QNX_HOST/../../common/mkqnximage/qemu/check-net"
-yes | sudo -E env "PATH=$PATH" "$CHECKNET" 2>&1 | tail -20 || true
+echo "-- check-net interface (lines mentioning its arguments and network setup)"
+grep -nE '\$1|\$2|\$3|net.?type|brctl|bridge|br[0-9]|dnsmasq|192\.168|10\.0|tap|nat|setuid|chmod' "$CHECKNET" | head -60
+grep -rnE 'check-net' "$QNX_HOST/../../common/mkqnximage/qemu/" | grep -v '^.*check-net:' | head -10
+yes | sudo -E env "PATH=$PATH" "$CHECKNET" /usr/lib/qemu/qemu-bridge-helper /etc/qemu/bridge.conf bridge 2>&1 | tail -20 || true
 ls -l /usr/lib/qemu/qemu-bridge-helper; cat /etc/qemu/bridge.conf 2>/dev/null; ip -br addr | grep -i br || true
 
 echo "== boot"
