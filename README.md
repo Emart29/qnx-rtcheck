@@ -2,6 +2,8 @@
 
 Timing checks for QNX 8.0 programs, in CI. Run your program on a QNX target, record a kernel trace with `tracelogger`, and let `rtcheck` fail the build when a thread misses its timing budget: wake-up latency, time blocked on a lock, or priority inversion (lower-priority work running while a high-priority thread waits).
 
+**Demo video (2:29):** https://youtu.be/uakn8jpFYvA
+
 ## What it caught
 
 The demo in `workloads/inversion.c` is the classic priority inversion: a low-priority thread holds a lock, a medium-priority thread hogs the CPU, and a high-priority thread that needs the lock every 5 ms (3 ms deadline) waits. Built with a plain semaphore, then with a priority-inheritance mutex, run on QNX 8.0 in QEMU on a GitHub runner:
