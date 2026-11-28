@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [ci/install-qnx.sh, .github/workflows/qnx-setup.yml]
+    paths: [ci/**, .github/workflows/qnx-setup.yml]
 
 permissions:
   contents: read
