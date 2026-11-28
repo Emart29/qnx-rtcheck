@@ -2,7 +2,7 @@
 
 Timing checks for QNX 8.0 programs, in CI. Run your program on a QNX target, record a kernel trace with `tracelogger`, and let `rtcheck` fail the build when a thread misses its timing budget: wake-up latency, time blocked on a lock, or priority inversion (lower-priority work running while a high-priority thread waits).
 
-**Demo video (2:29):** https://youtu.be/uakn8jpFYvA
+**Demo video (2:29):** https://youtu.be/uakn8jpFYvA · **Codelab:** [Real-time timing checks for QNX 8.0 in GitHub Actions](docs/TUTORIAL.md)
 
 ## What it caught
 
