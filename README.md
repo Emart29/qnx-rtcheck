@@ -82,7 +82,7 @@ deadline_us = 500              # each job (wake-up to sleep again) within 0.5 ms
 max_cpu_pct = 10               # share of the run spent on the CPU
 ```
 
-On the QNX 8.0 QEMU target the 1 ms task in `workloads/periodic.c` passes all of these: worst jitter 86 µs, longest job 142 µs, 2.0% CPU (`rules/periodic.toml`).
+On one QNX 8.0 QEMU run the 1 ms task in `workloads/periodic.c` passed all of these (worst jitter 86 µs, longest job 142 µs, 2.0% CPU). On another runner with a different host CPU, rtcheck caught the task actually waking every ~2 ms: 999 jitter violations, worst 1,080 µs, while its jobs stayed under 114 µs. That depends on the emulated timer, so CI reports the periodic check as a warning and gates only the inversion demo.
 
 ## Use it in your own workflow
 
