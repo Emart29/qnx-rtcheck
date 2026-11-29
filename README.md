@@ -77,7 +77,7 @@ max_inversion_us = 500         # lower-priority work on its CPU while it waited
 [[thread]]
 match = "^periodic/"           # a thread that should wake every 1 ms
 period_us = 1000
-max_jitter_us = 100            # each wake-to-wake interval within 1000 +/- 100 us
+max_jitter_us = 250            # each wake-to-wake interval within 1000 +/- 250 us
 deadline_us = 500              # each job (wake-up to sleep again) within 0.5 ms
 max_cpu_pct = 10               # share of the run spent on the CPU
 ```
