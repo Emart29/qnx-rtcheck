@@ -48,14 +48,14 @@ set +e  # polling: individual failures are expected until the VM is up
 wait_for_vm 36
 # Some runner CPUs make the QNX 8.0 kernel fault early in boot under KVM ("-cpu host"),
 # and other KVM CPU models do not help. Fall back to software emulation (TCG), which
-# does not depend on the host CPU (an AMD EPYC model, which boots under KVM on AMD runners):
-# slower, but the scheduling behaviour is the same.
+# does not depend on the host CPU ("max" under TCG advertises only what the emulator implements;
+# a named model such as EPYC made sshd fault). Slower, but the scheduling behaviour is the same.
 qemu_cmd="$(grep -m1 'QEMU Command:' /tmp/vm-run.log | sed 's/^.*QEMU Command: //')"
 if [ -z "$ip" ] && [ -n "$qemu_cmd" ]; then
   echo "== retry boot with software emulation (TCG)"
   kill "$(cat "$VM"/output/qemu.pid 2>/dev/null)" 2>/dev/null; sleep 2
   : > "$VM"/output/qemu.out; sudo truncate -s0 /tmp/br0.leases 2>/dev/null
-  cmd="${qemu_cmd/--enable-kvm --cpu host/-accel tcg,thread=multi -cpu EPYC}"
+  cmd="${qemu_cmd/--enable-kvm --cpu host/-accel tcg,thread=multi -cpu max}"
   cmd="${cmd//-nographic/}"   # -daemonize can't be used with -nographic
   (cd "$VM" && $cmd -display none -daemonize > /tmp/vm-retry.log 2>&1 < /dev/null)
   cat /tmp/vm-retry.log
