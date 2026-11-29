@@ -46,20 +46,22 @@ wait_for_vm() {  # $1 = number of 5 s polls; sets ip
 }
 set +e  # polling: individual failures are expected until the VM is up
 wait_for_vm 36
-# Some runner CPUs make the QNX 8.0 kernel fault early in boot under "-cpu host".
-# Retry with fixed CPU models that KVM can offer on any x86_64 runner.
+# Some runner CPUs make the QNX 8.0 kernel fault early in boot under KVM ("-cpu host"),
+# and other KVM CPU models do not help. Fall back to software emulation (TCG), which
+# does not depend on the host CPU (an AMD EPYC model, which boots under KVM on AMD runners):
+# slower, but the scheduling behaviour is the same.
 qemu_cmd="$(grep -m1 'QEMU Command:' /tmp/vm-run.log | sed 's/^.*QEMU Command: //')"
-for cpu in "qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+x2apic" "max"; do
-  [ -n "$ip" ] && break
-  [ -n "$qemu_cmd" ] || break
-  echo "== retry boot with -cpu $cpu"
+if [ -z "$ip" ] && [ -n "$qemu_cmd" ]; then
+  echo "== retry boot with software emulation (TCG)"
   kill "$(cat "$VM"/output/qemu.pid 2>/dev/null)" 2>/dev/null; sleep 2
-  : > "$VM"/output/qemu.out; : > /tmp/br0.leases
-  cmd="${qemu_cmd/--cpu host/--cpu $cpu}"; cmd="${cmd//-nographic/}"   # -daemonize can't be used with -nographic
+  : > "$VM"/output/qemu.out; sudo truncate -s0 /tmp/br0.leases 2>/dev/null
+  cmd="${qemu_cmd/--enable-kvm --cpu host/-accel tcg,thread=multi -cpu EPYC}"
+  cmd="${cmd//-nographic/}"   # -daemonize can't be used with -nographic
   (cd "$VM" && $cmd -display none -daemonize > /tmp/vm-retry.log 2>&1 < /dev/null)
   cat /tmp/vm-retry.log
-  wait_for_vm 36
-done
+  wait_for_vm 60
+  [ -n "$ip" ] && echo "booted under TCG" && echo "QNX_ACCEL=tcg" >> "${GITHUB_ENV:-/dev/null}"
+fi
 set -e
 echo "vm ip: ${ip:-none}"
 if [ -z "$ip" ]; then
