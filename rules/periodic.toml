@@ -1,0 +1,9 @@
+# Timing rules for workloads/periodic.c: a SCHED_FIFO thread that wakes every 1 ms.
+
+[[thread]]
+match = "^periodic/"
+period_us = 1000        # expected wake-up period
+max_jitter_us = 100     # each wake-to-wake interval within 1000 +/- 100 us
+deadline_us = 500       # each job (wake-up to sleep again) done within 0.5 ms
+max_cpu_pct = 10        # at most 10% of the CPU over the run
+max_ready_us = 200      # READY -> RUNNING

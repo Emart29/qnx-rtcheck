@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .trace import Trace, timelines
+from .trace import Interval, Trace, timelines
 
 SYNC_STATES = {"mutex", "semaphore", "condvar"}
 
@@ -16,6 +16,10 @@ class Rule:
     max_blocked_us: float | None = None  # one wait on mutex/semaphore/condvar
     max_inversion_us: float | None = None  # lower-priority work run while blocked/ready
     priority: int | None = None        # used when the trace has no priorities
+    period_us: float | None = None     # expected wake-up period (periodic threads)
+    max_jitter_us: float | None = None  # |wake-to-wake interval - period|
+    deadline_us: float | None = None   # wake-up to going back to sleep (one job)
+    max_cpu_pct: float | None = None   # share of the trace window spent running
 
 
 @dataclass
@@ -45,6 +49,7 @@ class ThreadStats:
     ready_max: float = 0.0
     blocked_max: float = 0.0
     inversion_max: float = 0.0
+    cpu_pct: float = 0.0
     findings: list[Finding] = field(default_factory=list)
 
 
@@ -135,5 +140,23 @@ def check(tr: Trace, rules: list[Rule]) -> list[ThreadStats]:
                 worst = max(inv, key=lambda x: x[0], default=None)
                 limit("priority inversion", [(d, iv) for d, iv, _ in inv], rule.max_inversion_us,
                       worst[2] if worst else "")
+            if ivs:
+                run_c = sum(i.end - i.start for i in ivs if i.state == "running")
+                st.cpu_pct = 100.0 * run_c / max(1, ivs[-1].end - ivs[0].start)
+            # sleeps that ended in a wake-up (the trace may end while the thread sleeps)
+            sleeps = [i for i in ivs[:-1] if i.state == "sleep"]
+            if rule.period_us is not None and rule.max_jitter_us is not None:
+                jit = [(abs(tr.us(b.end - a.end) - rule.period_us), b) for a, b in zip(sleeps, sleeps[1:])]
+                limit("period jitter", jit, rule.max_jitter_us)
+            if rule.deadline_us is not None:
+                # job = from waking (end of a sleep) to the next sleep
+                jobs = [(tr.us(b.start - a.end), Interval(a.end, b.start, "job", a.cpu, a.prio))
+                        for a, b in zip(sleeps, sleeps[1:])]
+                limit("missed deadline", jobs, rule.deadline_us)
+            if rule.max_cpu_pct is not None:
+                span = Interval(ivs[0].start, ivs[-1].end, "window") if ivs else None
+                st.findings.append(Finding(rule.match, label, "CPU use (%)", rule.max_cpu_pct, st.cpu_pct,
+                                           0.0, int(st.cpu_pct > rule.max_cpu_pct), "",
+                                           span.start if span else 0, span.start if span else 0))
             results.append(st)
     return results

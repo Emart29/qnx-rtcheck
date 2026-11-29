@@ -27,17 +27,18 @@ def load_rules(path: str) -> list[Rule]:
 
 def markdown(name: str, stats) -> str:
     lines = [f"### rtcheck: {name}", "",
-             "| Thread | Check | Limit (µs) | Worst (µs) | Violations | Result |",
+             "| Thread | Check | Limit | Worst | Violations | Result |",
              "|---|---|---|---|---|---|"]
     for st in stats:
         for f in st.findings:
             res = "pass" if f.ok else f"**FAIL** at {f.at_us / 1000:.1f} ms" + (f" ({f.detail})" if f.detail else "")
-            lines.append(f"| {st.label} | {f.metric} | {f.limit_us:g} | {f.worst_us:.1f} | {f.count} | {res} |")
-    lines += ["", "| Thread | Wake-ups | Ready p50 (µs) | p99 | max | Longest lock wait (µs) |",
-              "|---|---|---|---|---|---|"]
+            u = "%" if f.metric.startswith("CPU") else " µs"
+            lines.append(f"| {st.label} | {f.metric} | {f.limit_us:g}{u} | {f.worst_us:.1f}{u} | {f.count} | {res} |")
+    lines += ["", "| Thread | Wake-ups | Ready p50 (µs) | p99 | max | Longest lock wait (µs) | CPU % |",
+              "|---|---|---|---|---|---|---|"]
     for st in stats:
         lines.append(f"| {st.label} | {st.samples} | {st.ready_p50:.1f} | {st.ready_p99:.1f} | "
-                     f"{st.ready_max:.1f} | {st.blocked_max:.1f} |")
+                     f"{st.ready_max:.1f} | {st.blocked_max:.1f} | {st.cpu_pct:.1f} |")
     return "\n".join(lines) + "\n"
 
 
@@ -48,8 +49,9 @@ def junit(name: str, stats) -> str:
             case = f'  <testcase classname="{escape(name)}" name="{escape(st.label)}: {escape(f.metric)}">'
             if not f.ok:
                 fails += 1
-                case += (f'<failure message="{escape(f.metric)} worst {f.worst_us:.1f} us &gt; '
-                         f'{f.limit_us:g} us ({f.count} times)">{escape(f.detail)}</failure>')
+                u = "%" if f.metric.startswith("CPU") else " us"
+                case += (f'<failure message="{escape(f.metric)} worst {f.worst_us:.1f}{u} &gt; '
+                         f'{f.limit_us:g}{u} ({f.count} times)">{escape(f.detail)}</failure>')
             cases.append(case + "</testcase>")
     return (f'<?xml version="1.0"?>\n<testsuite name="{escape(name)}" tests="{len(cases)}" '
             f'failures="{fails}">\n' + "\n".join(cases) + "\n</testsuite>\n")

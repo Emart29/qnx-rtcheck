@@ -71,5 +71,34 @@ class RtcheckTest(unittest.TestCase):
         self.assertIn('fill="url(#hatch)"><title>', svg)    # hatched band where med ran
 
 
+def periodic_trace(wakes_ns, job_ns=100_000):
+    """One thread (pid 9) sleeping until each wake time, running job_ns, sleeping again."""
+    out = [ev(0, 0, "THNANOSLEEP", 9, 1, 50)]
+    for w in wakes_ns:
+        out += [ev(w, 0, "THREADY", 9, 1, 50), ev(w + 1000, 0, "THRUNNING", 9, 1, 50),
+                ev(w + job_ns, 0, "THNANOSLEEP", 9, 1, 50)]
+    return parse(HEADER + "".join(out))
+
+
+class PeriodicTest(unittest.TestCase):
+    RULE = dict(match="^9/", period_us=1000, max_jitter_us=100, deadline_us=500, max_cpu_pct=20)
+
+    def test_on_time(self):
+        tr = periodic_trace([i * 1_000_000 for i in range(1, 11)])
+        st = check(tr, [Rule(**self.RULE)])[0]
+        self.assertTrue(all(f.ok for f in st.findings), [(f.metric, f.worst_us) for f in st.findings])
+        self.assertAlmostEqual(st.cpu_pct, 9.9, places=0)
+
+    def test_late_and_slow(self):
+        wakes = [i * 1_000_000 for i in range(1, 11)]
+        wakes[5] += 300_000                                   # one wake-up 300 us late
+        tr = periodic_trace(wakes, job_ns=600_000)            # every job takes 600 us
+        f = {x.metric: x for x in check(tr, [Rule(**self.RULE)])[0].findings}
+        self.assertEqual(f["period jitter"].count, 2)          # the late interval and the one after
+        self.assertAlmostEqual(f["period jitter"].worst_us, 300)
+        self.assertEqual(f["missed deadline"].count, 9)        # 9 complete jobs, all 600 us
+        self.assertEqual(f["CPU use (%)"].count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

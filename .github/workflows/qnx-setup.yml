@@ -35,6 +35,9 @@ jobs:
         if: always()
         run: |
           python3 -m rtcheck out/periodic.trace --summary | head -15 || true
+          echo "## Periodic 1 ms task: jitter, deadline, CPU (must pass)" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m rtcheck out/periodic.trace --name periodic --rules rules/periodic.toml \
+            --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-periodic.xml
           echo "## Fixed: mutex with priority inheritance (must pass)" >> "$GITHUB_STEP_SUMMARY"
           python3 -m rtcheck out/inversion-mutex.trace --name mutex --rules rules/inversion.toml \
             --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-mutex.xml --svg out/timeline-mutex.svg

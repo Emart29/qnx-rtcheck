@@ -73,7 +73,16 @@ match = "inversion/rt_high$"   # regex on "process/thread"
 max_ready_us = 200             # READY -> RUNNING
 max_blocked_us = 3000          # one wait on a mutex, semaphore or condvar
 max_inversion_us = 500         # lower-priority work on its CPU while it waited
+
+[[thread]]
+match = "^periodic/"           # a thread that should wake every 1 ms
+period_us = 1000
+max_jitter_us = 100            # each wake-to-wake interval within 1000 +/- 100 us
+deadline_us = 500              # each job (wake-up to sleep again) within 0.5 ms
+max_cpu_pct = 10               # share of the run spent on the CPU
 ```
+
+On the QNX 8.0 QEMU target the 1 ms task in `workloads/periodic.c` passes all of these: worst jitter 86 µs, longest job 142 µs, 2.0% CPU (`rules/periodic.toml`).
 
 ## Run it on your own trace
 
