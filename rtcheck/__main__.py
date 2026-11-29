@@ -14,7 +14,8 @@ import sys
 import tomllib
 from xml.sax.saxutils import escape
 
-from .check import Rule, check
+from .check import Rule, _running_by_cpu, check
+from .svg import render
 from .trace import parse, timelines
 
 
@@ -54,6 +55,37 @@ def junit(name: str, stats) -> str:
             f'failures="{fails}">\n' + "\n".join(cases) + "\n</testsuite>\n")
 
 
+def timeline(tr, stats, name: str) -> str:
+    """SVG of the worst finding (failing ones first): the checked thread and its process's threads."""
+    # failing runs: show the inversion; passing runs: show the longest lock wait
+    fail_order = {"priority inversion": 2, "blocked on lock": 1}
+    pass_order = {"blocked on lock": 2, "priority inversion": 1}
+    cands = [(not f.ok, (fail_order if not f.ok else pass_order).get(f.metric, 0), f.worst_us, f, st)
+             for st in stats for f in st.findings if f.t_end > f.t_start]
+    *_, f, st = max(cands, key=lambda c: c[:3])
+    tl = timelines(tr)
+    me = next(k for k in tl if tr.thread_label(*k) == st.label)
+    pad = max((f.t_end - f.t_start) // 2, int(tr.cycles_per_sec * 0.002)) + 1   # at least 2 ms each side
+    start, end = f.t_start - pad, f.t_end + pad
+    def prio(k):
+        ps = [i.prio for i in tl[k] if i.prio is not None]
+        return max(ps) if ps else -1
+    lanes = sorted((k for k in tl if k[0] == me[0] and any(
+        i.state == "running" and i.end > start and i.start < end for i in tl[k])), key=prio, reverse=True)
+    if me not in lanes:
+        lanes.insert(0, me)
+    my_prio = prio(me)
+    cpu = next((i.cpu for i in tl[me] if i.start <= f.t_start < i.end), 0)
+    marks = [(lanes.index(me), max(s, f.t_start), min(e, f.t_end))
+             for s, e, k, p in _running_by_cpu(tr).get(cpu, [])
+             if k != me and p is not None and p < my_prio and e > f.t_start and s < f.t_end
+             and not tr.thread_names.get(k, "").startswith("idle")]
+    verdict = "FAIL" if not f.ok else "pass"
+    title = (f"{name}: {st.label} {f.metric} {f.worst_us:.0f} us (limit {f.limit_us:g} us) {verdict}"
+             f" at {f.at_us / 1000:.1f} ms")
+    return render(tr, tl, lanes, start, end, title, marks)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="rtcheck", description=__doc__.splitlines()[0])
     ap.add_argument("trace")
@@ -62,6 +94,7 @@ def main(argv=None) -> int:
     ap.add_argument("--junit")
     ap.add_argument("--markdown")
     ap.add_argument("--summary", action="store_true", help="print a latency table for all threads")
+    ap.add_argument("--svg", help="write a timeline of the worst case to this SVG file")
     a = ap.parse_args(argv)
     try:
         tr = parse(open(a.trace, encoding="utf-8", errors="replace").read())
@@ -92,6 +125,8 @@ def main(argv=None) -> int:
         open(a.markdown, "a").write(md + "\n")
     if a.junit:
         open(a.junit, "w").write(junit(name, stats))
+    if a.svg and stats:
+        open(a.svg, "w").write(timeline(tr, stats, name))
     if not stats:
         print("rtcheck: no thread matched any rule", file=sys.stderr)
         return 2

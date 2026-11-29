@@ -15,6 +15,16 @@ The demo in `workloads/inversion.c` is the classic priority inversion: a low-pri
 
 rtcheck reads only the kernel trace, yet finds the same 40 misses the program measured itself, and names the thread responsible.
 
+### What it looks like
+
+`--svg` draws the worst case as a timeline (CI uploads it with the results). Semaphore build: `rt_high` waits 12 ms for the lock (red) while `rt_med` holds the CPU (green); the purple band marks the inversion.
+
+![Semaphore build: rt_high blocked for 12 ms while rt_med runs](docs/img/timeline-semaphore.svg)
+
+Mutex build with priority inheritance: `rt_low` is boosted for a moment, releases the lock, and `rt_high` waits only 23 µs.
+
+![Mutex build: rt_high waits 23 us](docs/img/timeline-mutex.svg)
+
 ## How it works
 
 1. `ci/install-qnx.sh` installs QNX SDP 8.0 on a Linux runner from myQNX credentials stored as GitHub secrets. The free licence is activated for the job and released on exit; logs mask the account email and licence key.
@@ -70,6 +80,7 @@ max_inversion_us = 500         # lower-priority work on its CPU while it waited
 ```bash
 python3 -m rtcheck my.trace --summary                      # latency table, every thread
 python3 -m rtcheck my.trace --rules rules.toml --junit rtcheck.xml
+python3 -m rtcheck my.trace --rules rules.toml --svg worst.svg   # timeline of the worst case
 ```
 
 `my.trace` is `traceprinter` output from `tracelogger -w`.

@@ -28,6 +28,8 @@ class Finding:
     at_us: float          # trace time of the worst case, from trace start
     count: int            # number of violations
     detail: str = ""
+    t_start: int = 0      # worst case interval, trace cycles (for the timeline)
+    t_end: int = 0
 
     @property
     def ok(self) -> bool:
@@ -101,7 +103,8 @@ def check(tr: Trace, rules: list[Rule]) -> list[ThreadStats]:
                 worst = max(items, key=lambda x: x[0], default=(0.0, None))
                 st.findings.append(Finding(
                     rule.match, label, metric, lim, worst[0],
-                    tr.us(worst[1].start - t0) if worst[1] else 0.0, len(bad), detail))
+                    tr.us(worst[1].start - t0) if worst[1] else 0.0, len(bad), detail,
+                    worst[1].start if worst[1] else 0, worst[1].end if worst[1] else 0))
 
             if rule.max_ready_us is not None:
                 limit("ready latency", ready, rule.max_ready_us)

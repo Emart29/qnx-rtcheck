@@ -37,10 +37,10 @@ jobs:
           python3 -m rtcheck out/periodic.trace --summary | head -15 || true
           echo "## Fixed: mutex with priority inheritance (must pass)" >> "$GITHUB_STEP_SUMMARY"
           python3 -m rtcheck out/inversion-mutex.trace --name mutex --rules rules/inversion.toml \
-            --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-mutex.xml
+            --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-mutex.xml --svg out/timeline-mutex.svg
           echo "## Broken on purpose: plain semaphore (must fail)" >> "$GITHUB_STEP_SUMMARY"
           if python3 -m rtcheck out/inversion-sem.trace --name semaphore --rules rules/inversion.toml \
-               --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-sem.xml; then
+               --markdown "$GITHUB_STEP_SUMMARY" --junit out/rtcheck-sem.xml --svg out/timeline-sem.svg; then
             echo "::error::rtcheck did not catch the priority inversion in the semaphore build"; exit 1
           fi
           echo "rtcheck caught the inversion in the semaphore build, as expected"
@@ -53,4 +53,5 @@ jobs:
             out/*.out
             out/*.trace
             out/*.xml
+            out/*.svg
           if-no-files-found: ignore

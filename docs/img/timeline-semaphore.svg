@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="192" font-family="Helvetica,Arial,sans-serif" font-size="12">
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#7a2a9e"/></pattern></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="170" y="20" font-size="14" font-weight="bold">semaphore: inversion/rt_high priority inversion 12031 us (limit 500 us) FAIL at 1080.3 ms</text>
+<text x="162" y="61.4" text-anchor="end">inversion/rt_low</text>
+<rect x="170" y="46" width="1100" height="22" fill="#f4f5f7"/>
+<rect x="170.00" y="46" width="91.73" height="22" fill="#d9dde3"><title>sleep 2711.4 us</title></rect>
+<rect x="262.03" y="46" width="44.85" height="22" fill="#2e9e4f"><title>running 981.1 us</title></rect>
+<rect x="306.88" y="46" width="688.03" height="22" fill="#f0a020"><title>ready 15051.0 us</title></rect>
+<rect x="995.03" y="46" width="9.39" height="22" fill="#f0a020"><title>ready 205.4 us</title></rect>
+<rect x="1004.66" y="46" width="126.39" height="22" fill="#d9dde3"><title>sleep 2764.9 us</title></rect>
+<rect x="1131.06" y="46" width="0.30" height="22" fill="#f0a020"><title>ready 6.7 us</title></rect>
+<rect x="1131.36" y="46" width="92.37" height="22" fill="#2e9e4f"><title>running 2020.7 us</title></rect>
+<rect x="1223.73" y="46" width="46.27" height="22" fill="#d9dde3"><title>sleep 2946.5 us</title></rect>
+<text x="162" y="93.4" text-anchor="end">inversion/rt_med</text>
+<rect x="170" y="78" width="1100" height="22" fill="#f4f5f7"/>
+<rect x="170.00" y="78" width="138.26" height="22" fill="#d9dde3"><title>sleep 5786.9 us</title></rect>
+<rect x="308.50" y="78" width="134.60" height="22" fill="#2e9e4f"><title>running 2944.4 us</title></rect>
+<rect x="443.10" y="78" width="1.92" height="22" fill="#f0a020"><title>ready 42.0 us</title></rect>
+<rect x="445.02" y="78" width="549.88" height="22" fill="#2e9e4f"><title>running 12028.9 us</title></rect>
+<rect x="994.90" y="78" width="272.50" height="22" fill="#d9dde3"><title>sleep 5961.0 us</title></rect>
+<rect x="1267.39" y="78" width="2.61" height="22" fill="#f0a020"><title>ready 217.6 us</title></rect>
+<text x="162" y="125.4" text-anchor="end">inversion/rt_high</text>
+<rect x="170" y="110" width="1100" height="22" fill="#f4f5f7"/>
+<rect x="170.00" y="110" width="0.53" height="22" fill="#d9dde3"><title>sleep 5788.3 us</title></rect>
+<rect x="170.77" y="110" width="9.67" height="22" fill="#2e9e4f"><title>running 211.4 us</title></rect>
+<rect x="180.44" y="110" width="263.94" height="22" fill="#d9dde3"><title>sleep 5773.7 us</title></rect>
+<rect x="444.61" y="110" width="0.39" height="22" fill="#2e9e4f"><title>running 8.5 us</title></rect>
+<rect x="445.00" y="110" width="550.00" height="22" fill="#d43c3c"><title>semaphore 12031.5 us</title></rect>
+<rect x="995.04" y="110" width="9.38" height="22" fill="#2e9e4f"><title>running 205.1 us</title></rect>
+<rect x="1004.41" y="110" width="262.99" height="22" fill="#d9dde3"><title>sleep 5753.1 us</title></rect>
+<rect x="1267.65" y="110" width="2.35" height="22" fill="#2e9e4f"><title>running 211.9 us</title></rect>
+<rect x="445.02" y="103" width="549.89" height="5" fill="url(#hatch)"><title>lower-priority work ran while this thread waited</title></rect>
+<rect x="994.91" y="103" width="1.00" height="5" fill="url(#hatch)"><title>lower-priority work ran while this thread waited</title></rect>
+<line x1="170" y1="146" x2="1270" y2="146" stroke="#555"/>
+<line x1="170.0" y1="146" x2="170.0" y2="151" stroke="#555"/>
+<text x="170.0" y="164" text-anchor="middle">1074.3 ms</text>
+<line x1="280.0" y1="146" x2="280.0" y2="151" stroke="#555"/>
+<text x="280.0" y="164" text-anchor="middle">1076.7 ms</text>
+<line x1="390.0" y1="146" x2="390.0" y2="151" stroke="#555"/>
+<text x="390.0" y="164" text-anchor="middle">1079.1 ms</text>
+<line x1="500.0" y1="146" x2="500.0" y2="151" stroke="#555"/>
+<text x="500.0" y="164" text-anchor="middle">1081.6 ms</text>
+<line x1="610.0" y1="146" x2="610.0" y2="151" stroke="#555"/>
+<text x="610.0" y="164" text-anchor="middle">1084.0 ms</text>
+<line x1="720.0" y1="146" x2="720.0" y2="151" stroke="#555"/>
+<text x="720.0" y="164" text-anchor="middle">1086.4 ms</text>
+<line x1="830.0" y1="146" x2="830.0" y2="151" stroke="#555"/>
+<text x="830.0" y="164" text-anchor="middle">1088.8 ms</text>
+<line x1="940.0" y1="146" x2="940.0" y2="151" stroke="#555"/>
+<text x="940.0" y="164" text-anchor="middle">1091.2 ms</text>
+<line x1="1050.0" y1="146" x2="1050.0" y2="151" stroke="#555"/>
+<text x="1050.0" y="164" text-anchor="middle">1093.6 ms</text>
+<line x1="1160.0" y1="146" x2="1160.0" y2="151" stroke="#555"/>
+<text x="1160.0" y="164" text-anchor="middle">1096.0 ms</text>
+<line x1="1270.0" y1="146" x2="1270.0" y2="151" stroke="#555"/>
+<text x="1270.0" y="164" text-anchor="middle">1098.4 ms</text>
+<rect x="170" y="172" width="12" height="12" fill="#2e9e4f"/><text x="186" y="182">running</text>
+<rect x="320" y="172" width="12" height="12" fill="#f0a020"/><text x="336" y="182">ready (wants CPU)</text>
+<rect x="470" y="172" width="12" height="12" fill="#d43c3c"/><text x="486" y="182">waiting on lock</text>
+<rect x="620" y="172" width="12" height="12" fill="#d9dde3"/><text x="636" y="182">other wait</text>
+<rect x="770" y="174" width="24" height="6" fill="url(#hatch)"/><text x="800" y="182">priority inversion</text>
+</svg>

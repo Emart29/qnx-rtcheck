@@ -61,6 +61,15 @@ class RtcheckTest(unittest.TestCase):
         st = check(self.tr, [Rule(match="rt_high", max_blocked_us=10, max_inversion_us=10)])[0]
         self.assertTrue(all(x.ok for x in st.findings))
 
+    def test_svg(self):
+        from rtcheck.__main__ import timeline
+        st = check(self.tr, [Rule(match="rt_high", max_blocked_us=5, max_inversion_us=1)])
+        svg = timeline(self.tr, st, "demo")
+        self.assertTrue(svg.startswith("<svg"))
+        self.assertIn("demo/rt_high", svg)
+        self.assertIn("priority inversion 6 us", svg)      # the failing inversion is the one drawn
+        self.assertIn('fill="url(#hatch)"><title>', svg)    # hatched band where med ran
+
 
 if __name__ == "__main__":
     unittest.main()
