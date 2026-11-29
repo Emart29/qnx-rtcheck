@@ -32,13 +32,33 @@ ps aux | grep -c [q]emu-system || true
 timeout 180 mkqnximage --noprompt --run=-h > /tmp/vm-run.log 2>&1 < /dev/null || true
 tail -25 /tmp/vm-run.log
 cat "$VM"/output/*.log 2>/dev/null | tail -20 || true
-ip=""
+wait_for_vm() {  # $1 = number of 5 s polls; sets ip
+  ip=""
+  for i in $(seq 1 "$1"); do
+    ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1 || true)"
+    [ -n "$ip" ] || ip="$(timeout 10 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1 || true)"
+    [ -n "$ip" ] && timeout 15 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && return 0
+    # the kernel printed a crash dump: no point waiting longer
+    grep -q "^Shutdown\[" "$VM"/output/qemu.out 2>/dev/null && { echo "kernel crashed during boot"; ip=""; return 1; }
+    ip=""; sleep 5
+  done
+  return 1
+}
 set +e  # polling: individual failures are expected until the VM is up
-for i in $(seq 1 36); do
-  ip="$(awk '{print $3}' /tmp/br0.leases 2>/dev/null | tail -1 || true)"
-  [ -n "$ip" ] || ip="$(timeout 10 mkqnximage --noprompt --getip 2>/dev/null | grep -oE '([0-9]+\.){3}[0-9]+' | head -1 || true)"
-  [ -n "$ip" ] && timeout 15 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -o BatchMode=yes root@"$ip" true 2>/dev/null && break
-  ip=""; sleep 5
+wait_for_vm 36
+# Some runner CPUs make the QNX 8.0 kernel fault early in boot under "-cpu host".
+# Retry with fixed CPU models that KVM can offer on any x86_64 runner.
+qemu_cmd="$(grep -m1 'QEMU Command:' /tmp/vm-run.log | sed 's/^.*QEMU Command: //')"
+for cpu in "qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+x2apic" "max"; do
+  [ -n "$ip" ] && break
+  [ -n "$qemu_cmd" ] || break
+  echo "== retry boot with -cpu $cpu"
+  kill "$(cat "$VM"/output/qemu.pid 2>/dev/null)" 2>/dev/null; sleep 2
+  : > "$VM"/output/qemu.out; : > /tmp/br0.leases
+  cmd="${qemu_cmd/--cpu host/--cpu $cpu}"; cmd="${cmd//-nographic/}"   # -daemonize can't be used with -nographic
+  (cd "$VM" && $cmd -display none -daemonize > /tmp/vm-retry.log 2>&1 < /dev/null)
+  cat /tmp/vm-retry.log
+  wait_for_vm 36
 done
 set -e
 echo "vm ip: ${ip:-none}"
