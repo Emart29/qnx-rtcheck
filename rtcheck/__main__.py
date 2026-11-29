@@ -4,12 +4,13 @@ usage:
   python -m rtcheck TRACE.txt --rules rules.toml [--junit out.xml] [--markdown out.md]
   python -m rtcheck TRACE.txt --summary            # per-thread latency table, no rules
 
-TRACE.txt is traceprinter output from a tracelogger capture (use -w for priorities).
+TRACE.txt is traceprinter output (plain or .gz) from a tracelogger capture (use -w for priorities).
 Exit code: 0 all rules pass, 1 a rule failed, 2 bad input.
 """
 from __future__ import annotations
 
 import argparse
+import gzip
 import sys
 import tomllib
 from xml.sax.saxutils import escape
@@ -99,7 +100,9 @@ def main(argv=None) -> int:
     ap.add_argument("--svg", help="write a timeline of the worst case to this SVG file")
     a = ap.parse_args(argv)
     try:
-        tr = parse(open(a.trace, encoding="utf-8", errors="replace").read())
+        opener = gzip.open if a.trace.endswith(".gz") else open
+        with opener(a.trace, "rt", encoding="utf-8", errors="replace") as fh:
+            tr = parse(fh.read())
     except OSError as e:
         print(f"rtcheck: {e}", file=sys.stderr)
         return 2

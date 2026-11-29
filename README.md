@@ -84,6 +84,19 @@ max_cpu_pct = 10               # share of the run spent on the CPU
 
 On the QNX 8.0 QEMU target the 1 ms task in `workloads/periodic.c` passes all of these: worst jitter 86 µs, longest job 142 µs, 2.0% CPU (`rules/periodic.toml`).
 
+## Use it in your own workflow
+
+rtcheck is also a GitHub Action. Capture a trace on your QNX target (`tracelogger -w`, decode with `traceprinter`), then:
+
+```yaml
+- uses: Emart29/qnx-rtcheck@v0.1.0
+  with:
+    trace: out/my-app.trace        # traceprinter output, plain or .gz
+    rules: rtcheck.toml            # your timing rules
+```
+
+The step writes the results table to the job summary, JUnit XML to `rtcheck.xml` and a timeline of the worst case to `rtcheck-worst.svg`, and fails on a violation. `expect: fail` turns it round for builds that are meant to be caught. `.github/workflows/action-selftest.yml` runs the action on the recorded traces in `examples/traces/` on every push, so the action itself is tested without a QNX licence.
+
 ## Run it on your own trace
 
 ```bash

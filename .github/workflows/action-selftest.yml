@@ -1,0 +1,42 @@
+name: Action self-test
+
+on:
+  push:
+    branches: [main]
+    paths: [action.yml, rtcheck/**, rules/**, examples/**, .github/workflows/action-selftest.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recorded-traces:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mutex with priority inheritance (must pass)
+        uses: ./
+        with:
+          trace: examples/traces/inversion-mutex.trace.gz
+          rules: rules/inversion.toml
+          name: mutex
+          svg: timeline-mutex.svg
+      - name: Plain semaphore (must be caught)
+        uses: ./
+        with:
+          trace: examples/traces/inversion-sem.trace.gz
+          rules: rules/inversion.toml
+          name: semaphore
+          svg: timeline-sem.svg
+          expect: fail
+      - name: Periodic 1 ms task (must pass)
+        uses: ./
+        with:
+          trace: examples/traces/periodic.trace.gz
+          rules: rules/periodic.toml
+          name: periodic
+          svg: ""
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timelines
+          path: "*.svg"
