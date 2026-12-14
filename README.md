@@ -1,8 +1,20 @@
 # qnx-rtcheck
 
+[![QNX SDP setup check](https://github.com/Emart29/qnx-rtcheck/actions/workflows/qnx-setup.yml/badge.svg)](https://github.com/Emart29/qnx-rtcheck/actions/workflows/qnx-setup.yml)
+[![rtcheck unit tests](https://github.com/Emart29/qnx-rtcheck/actions/workflows/unit.yml/badge.svg)](https://github.com/Emart29/qnx-rtcheck/actions/workflows/unit.yml)
+[![Action self-test](https://github.com/Emart29/qnx-rtcheck/actions/workflows/action-selftest.yml/badge.svg)](https://github.com/Emart29/qnx-rtcheck/actions/workflows/action-selftest.yml)
+
 Timing checks for QNX 8.0 programs, in CI. Run your program on a QNX target, record a kernel trace with `tracelogger`, and let `rtcheck` fail the build when a thread misses its timing budget: wake-up latency, time blocked on a lock, or priority inversion (lower-priority work running while a high-priority thread waits).
 
 **Demo video (2:29):** https://youtu.be/uakn8jpFYvA · **Codelab:** [Real-time timing checks for QNX 8.0 in GitHub Actions](docs/TUTORIAL.md)
+
+## Why it matters
+
+QNX runs software where a late answer is a wrong answer: brake and driver-assistance controllers, medical devices, industrial robots and rail signalling. In those systems a change that passes every functional test can still break timing. One extra lock, a priority set one level too low or a new busy thread is enough, and nothing fails until the product is under load. The best-known case is Mars Pathfinder in 1997: a priority inversion made a high-priority task miss its deadline and the lander kept resetting until engineers reproduced it on a copy on Earth and uploaded a fix that turned on priority inheritance.
+
+Timing problems are usually found late, by an engineer reading a trace in the QNX Momentics System Profiler. qnx-rtcheck moves that check into CI: every push runs the program on QNX, records the kernel trace, and fails the build with the thread, the wait and the thread responsible, before the change is merged. The rules file states the timing budget in reviewable text, and the JUnit and timeline outputs give a record of each run.
+
+QNX is the right foundation for this because the guarantees being checked are QNX's own: `SCHED_FIFO` priorities, priority-inheritance mutexes and a kernel trace (`tracelogger`) that records every state change of every thread. rtcheck checks that the application uses them correctly.
 
 ## What it caught
 
